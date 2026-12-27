@@ -2,10 +2,11 @@
 name = "api-to-s3"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["requests", "boto3"]
+dependencies = ["requests", "boto3", "duckdb"]
 
 [project.scripts]
 api-to-s3 = "api_to_s3.cli:main"
+api-to-s3-query = "api_to_s3.query:main"
 
 [build-system]
 requires = ["setuptools>=68"]
