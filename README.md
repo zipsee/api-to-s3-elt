@@ -35,6 +35,18 @@ is the same key every time page 3 of that day is fetched, so a rerun overwrites.
 the same rows compress to different bytes on every run. Pinning it means an unchanged
 day produces an identical object, which matters once I start comparing ETags.
 
+**A partition is replaced, not patched.** Deterministic keys stop duplicates but not
+leftovers: if a day had 5 pages last run and 3 now, `part-0003` and `part-0004` would
+stay and get counted. `write_day` writes the new parts, then deletes anything else under
+that `date=` prefix. New files go in before old ones go out, so a crash leaves extras
+that the next rerun cleans up, never a half-empty day. An empty API response leaves the
+partition alone, because that's more often an upstream blip than a quiet day in NYC.
+
+**Partition projection instead of a crawler.** The Athena table in
+`sql/athena/create_raw_table.sql` computes partitions from a `date=${date}` template, so
+a new day is queryable the moment its files land. A test checks the template against the
+writer's key layout, since a mismatch there fails silently with zero rows.
+
 **Retries live in the session.** urllib3's `Retry` handles 429/5xx with backoff and
 honours `Retry-After`. I'd rather not hand-roll that loop again.
 
@@ -51,18 +63,32 @@ api-to-s3 --date 2026-12-20 --endpoint-url http://localhost:4566 --max-pages 2
 
 Drop `--endpoint-url` to write to real S3 with your default AWS profile.
 
+Query what landed with DuckDB, either from a local copy or straight from S3:
+
+```bash
+aws --endpoint-url http://localhost:4566 s3 sync s3://nyc311-raw ./data
+api-to-s3-query ./data                      # rows vs distinct keys per day
+api-to-s3-query ./data "SELECT borough, count(*) FROM nyc311_raw GROUP BY 1"
+api-to-s3-query s3://nyc311-raw --endpoint-url http://localhost:4566
+```
+
+On AWS, run `sql/athena/create_raw_table.sql` once (swap in your bucket), then
+`sql/athena/daily_counts.sql` as a first check.
+
 ## Local substitutions
 
 No AWS account is wired to CI, so tests use moto for S3, and LocalStack covers manual
-runs. The Athena layer will have a DuckDB twin that reads the same `date=` layout.
+runs. Athena has a DuckDB twin that reads the same `date=` layout; the DDL is written
+and tested against the key layout but hasn't been run on a real Athena workgroup yet.
 
 ## Progress
 
 - **Day 1 (26 Dec 2026):** paginated client with retries, partitioned gzip writer,
   CLI, 8 tests, CI. Smoke-tested against the live API: 2 pages for 20 Dec 2026 landed
   under `date=2026-12-20/`.
-- **Day 2:** replace-partition semantics (a rerun that returns fewer pages currently
-  leaves stale part files behind), Athena DDL with partition projection, DuckDB queries.
+- **Day 2 (27 Dec 2026):** reruns now replace the whole partition (stale parts from a
+  longer earlier run get deleted), Athena DDL with date partition projection, DuckDB
+  query layer and `api-to-s3-query` CLI. 16 tests.
 - **Day 3:** backfill a week, write-up, v1.0.
 
 ## References
