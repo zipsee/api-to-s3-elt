@@ -61,6 +61,14 @@ aws --endpoint-url http://localhost:4566 s3 mb s3://nyc311-raw
 api-to-s3 --date 2026-12-20 --endpoint-url http://localhost:4566 --max-pages 2
 ```
 
+Backfill a week. Each day is still one replaceable partition, so rerunning the
+same range only re-fetches the days that failed — a failed day is logged and
+skipped, the rest of the range still lands:
+
+```bash
+api-to-s3 --start-date 2026-12-14 --end-date 2026-12-20 --endpoint-url http://localhost:4566
+```
+
 Drop `--endpoint-url` to write to real S3 with your default AWS profile.
 
 Query what landed with DuckDB, either from a local copy or straight from S3:
@@ -89,7 +97,10 @@ and tested against the key layout but hasn't been run on a real Athena workgroup
 - **Day 2 (27 Dec 2026):** reruns now replace the whole partition (stale parts from a
   longer earlier run get deleted), Athena DDL with date partition projection, DuckDB
   query layer and `api-to-s3-query` CLI. 16 tests.
-- **Day 3:** backfill a week, write-up, v1.0.
+- **Day 3 (28 Dec 2026, in progress):** `--start-date` / `--end-date` backfill — a
+  failed day is logged and skipped, the rest of the range still lands, and rerunning
+  the same range only re-fetches the failed days. 22 tests. Still to do: backfill
+  write-up and the v1.0 tag.
 
 ## References
 
