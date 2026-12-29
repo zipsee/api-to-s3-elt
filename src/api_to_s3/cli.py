@@ -67,8 +67,9 @@ def run_backfill(client, writer, start: date, end: date, max_pages=None) -> list
 
     A backfill that dies on day 2 of 7 leaves the week half loaded with no record
     of which days are missing. Continuing past failures and reporting them at the
-    end keeps the run resumable: rerun the same range and only the failed days
-    are re-fetched, since write_day replaces whole partitions.
+    end keeps the run resumable: rerunning the same range re-fetches every day,
+    but write_day replaces whole partitions with deterministic keys, so days that
+    already landed come back byte-identical and only the failed days change.
     """
     failed: list[date] = []
     for day in iter_days(start, end):
