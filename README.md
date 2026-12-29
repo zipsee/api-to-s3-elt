@@ -62,8 +62,9 @@ api-to-s3 --date 2026-12-20 --endpoint-url http://localhost:4566 --max-pages 2
 ```
 
 Backfill a week. Each day is still one replaceable partition, so rerunning the
-same range only re-fetches the days that failed — a failed day is logged and
-skipped, the rest of the range still lands:
+same range is safe — a failed day is logged and skipped, the rest of the range
+still lands, and days that already landed are rewritten byte-identical. The
+failure and rerun behaviour is written up in [docs/backfill.md](docs/backfill.md):
 
 ```bash
 api-to-s3 --start-date 2026-12-14 --end-date 2026-12-20 --endpoint-url http://localhost:4566
@@ -97,10 +98,10 @@ and tested against the key layout but hasn't been run on a real Athena workgroup
 - **Day 2 (27 Dec 2026):** reruns now replace the whole partition (stale parts from a
   longer earlier run get deleted), Athena DDL with date partition projection, DuckDB
   query layer and `api-to-s3-query` CLI. 16 tests.
-- **Day 3 (28 Dec 2026, in progress):** `--start-date` / `--end-date` backfill — a
-  failed day is logged and skipped, the rest of the range still lands, and rerunning
-  the same range only re-fetches the failed days. 22 tests. Still to do: backfill
-  write-up and the v1.0 tag.
+- **Day 3 (28–29 Dec 2026):** `--start-date` / `--end-date` backfill — a
+  failed day is logged and skipped, the rest of the range still lands, and
+  rerunning the range rewrites landed days byte-identical. Backfill write-up in
+  [docs/backfill.md](docs/backfill.md). 22 tests.
 
 ## References
 
